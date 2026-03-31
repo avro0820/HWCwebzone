@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: platforms
+    // Fields:
+    //   - name: string (required)
+    //   - logoUrl: string (required, URL)
+    //   - officialLink: string (required, URL)
+    //   - sector: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: templates
+    // Fields:
+    //   - platformId: string (required)
+    //   - category: string (required)
+    //   - text: string (required, max 10000 chars)
+    //   - instructions: string (optional)
+    //   - videoUrl: string (optional, URL)
+    //   - fileUrl: string (optional, URL)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: users
+    // Fields:
+    //   - email: string (required, email)
+    //   - role: string (required, enum: ['admin', 'moderator', 'user'])
+    //   - status: string (required, enum: ['pending', 'approved'])
+    //   - approvedPlatforms: list (optional)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional, URL)
+    //   - isSuspended: bool (optional)
+    //   - suspendedUntil: timestamp (optional)
+    //   - createdAt: timestamp (optional)
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuthenticated() &&
+        (request.auth.token.email == "blushyavro@gmail.com" || (exists(userDocPath) && get(userDocPath).data.role == 'admin'));
+    }
+
+    function isModerator() {
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuthenticated() &&
+        (isAdmin() || (exists(userDocPath) && get(userDocPath).data.role == 'moderator'));
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function hasOnlyAllowedFields(data, allowedFields) {
+      return data.keys().hasOnly(allowedFields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidPlatform(data) {
+      return hasOnlyAllowedFields(data, ['name', 'logoUrl', 'officialLink', 'sector', 'createdAt']) &&
+        data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+        isValidUrl(data.logoUrl) &&
+        isValidUrl(data.officialLink) &&
+        (!('sector' in data) || (data.sector is string && data.sector.size() < 100)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTemplate(data) {
+      return hasOnlyAllowedFields(data, ['platformId', 'category', 'text', 'instructions', 'videoUrl', 'fileUrl', 'createdAt']) &&
+        data.platformId is string &&
+        data.category is string && data.category.size() > 0 && data.category.size() < 100 &&
+        data.text is string && data.text.size() > 0 && data.text.size() < 10000 &&
+        (!('instructions' in data) || (data.instructions is string && data.instructions.size() < 5000)) &&
+        (!('videoUrl' in data) || (data.videoUrl == "" || isValidUrl(data.videoUrl))) &&
+        (!('fileUrl' in data) || (data.fileUrl == "" || isValidUrl(data.fileUrl))) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(data, ['email', 'role', 'status', 'approvedPlatforms', 'displayName', 'photoURL', 'isSuspended', 'suspendedUntil', 'createdAt', 'systemMessage']) &&
+        isValidEmail(data.email) &&
+        data.role in ['admin', 'moderator', 'user'] &&
+        data.status in ['pending', 'approved'] &&
+        (!('approvedPlatforms' in data) || data.approvedPlatforms is list) &&
+        (!('displayName' in data) || data.displayName is string) &&
+        (!('photoURL' in data) || isValidUrl(data.photoURL)) &&
+        (!('isSuspended' in data) || data.isSuspended is bool) &&
+        (!('suspendedUntil' in data) || data.suspendedUntil is timestamp) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('systemMessage' in data) || (data.systemMessage is string && data.systemMessage.size() < 1000));
+    }
+
+    function isValidChatMessage(data) {
+      return hasOnlyAllowedFields(data, ['senderId', 'senderEmail', 'text', 'imageUrl', 'timestamp', 'isAdmin']) &&
+        data.senderId is string &&
+        isValidEmail(data.senderEmail) &&
+        (!('text' in data) || (data.text is string && data.text.size() < 2000)) &&
+        (!('imageUrl' in data) || isValidUrl(data.imageUrl)) &&
+        data.timestamp is timestamp &&
+        data.isAdmin is bool;
+    }
+
+    function isApprovedForPlatform(platformId) {
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAdmin() || (exists(userDocPath) && get(userDocPath).data.status == 'approved' && platformId in get(userDocPath).data.approvedPlatforms);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    match /platforms/{platformId} {
+      allow read: if isAuthenticated(); // All logged-in users can see the list of platforms
+      allow create, update, delete: if isAdmin() && isValidPlatform(request.resource.data);
+    }
+
+    match /templates/{templateId} {
+      allow read: if isAuthenticated() && isApprovedForPlatform(resource.data.platformId);
+      allow create, update, delete: if isAdmin() && isValidTemplate(request.resource.data);
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isModerator());
+      allow create: if isAuthenticated() && request.auth.uid == userId && isValidUser(request.resource.data) && 
+        ((request.resource.data.role == 'user' && request.resource.data.status == 'pending') || 
+         (request.auth.token.email == "blushyavro@gmail.com" && request.resource.data.role == 'admin' && request.resource.data.status == 'approved'));
+      allow update: if (isAdmin() || 
+                       (isModerator() && resource.data.role == 'user' && request.resource.data.role == 'user') ||
+                       (request.auth.uid == userId && request.resource.data.role == resource.data.role && request.resource.data.status == resource.data.status)) && 
+                    isValidUser(request.resource.data);
+      allow delete: if isAdmin() || (isModerator() && resource.data.role == 'user');
+    }
+
+    match /activity_logs/{logId} {
+      allow read: if isModerator();
+      allow create: if isAuthenticated();
+      allow delete: if isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /chats/{userId} {
+      allow read, write: if isModerator() || (isAuthenticated() && request.auth.uid == userId);
+      
+      match /messages/{messageId} {
+        allow read, create: if isModerator() || (isAuthenticated() && request.auth.uid == userId && isValidChatMessage(request.resource.data));
+        allow update, delete: if false;
+      }
+    }
+  }
+}

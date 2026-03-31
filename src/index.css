@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-secondary: var(--accent-secondary);
+  --color-bg-dark: var(--bg-dark);
+  --color-bg-card: var(--bg-card);
+}
+
+:root {
+  /* Default User Theme (Blue/Cyan) */
+  --bg-dark: #0a0a0f;
+  --bg-card: #12121e;
+  --accent-primary: #00f2ff;
+  --accent-secondary: #00ff9d;
+  --accent-glow: rgba(0, 242, 255, 0.1);
+  --text-primary: #e0e0e0;
+  --text-secondary: #a0a0a0;
+  --border-color: rgba(0, 242, 255, 0.2);
+  --grid-color: rgba(0, 242, 255, 0.03);
+}
+
+.admin-theme {
+  /* Admin Theme (Red/Amber/High-Security) */
+  --bg-dark: #0f0a0a;
+  --bg-card: #1e1212;
+  --accent-primary: #ff4444;
+  --accent-secondary: #ff9d00;
+  --accent-glow: rgba(255, 68, 68, 0.1);
+  --border-color: rgba(255, 68, 68, 0.2);
+  --grid-color: rgba(255, 68, 68, 0.03);
+}
+
+body {
+  background-color: var(--bg-dark);
+  color: var(--text-primary);
+  transition: background-color 0.5s ease;
+  min-height: 100vh;
+}
+
+/* Full Background Cyber Effects */
+.cyber-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: 
+    radial-gradient(circle at 50% 50%, var(--accent-glow) 0%, transparent 70%),
+    linear-gradient(var(--grid-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+  pointer-events: none;
+}
+
+.cyber-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 50%, rgba(0, 0, 0, 0.1) 50%);
+  background-size: 100% 4px;
+  pointer-events: none;
+  opacity: 0.3;
+}
+
+.cyber-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 0 20px var(--accent-glow);
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+}
+
+.cyber-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+}
+
+.cyber-button {
+  background: transparent !important;
+  border: 1px solid var(--accent-primary) !important;
+  color: var(--accent-primary) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: bold;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.cyber-button:hover {
+  background: var(--accent-primary) !important;
+  color: var(--bg-dark) !important;
+  box-shadow: 0 0 15px var(--accent-primary);
+}
+
+.cyber-input {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid var(--border-color) !important;
+  color: var(--text-primary) !important;
+  transition: all 0.3s ease;
+}
+
+.cyber-input:focus {
+  border-color: var(--accent-primary) !important;
+  box-shadow: 0 0 10px var(--accent-glow);
+  outline: none;
+}
+
+.neon-text {
+  text-shadow: 0 0 10px var(--accent-primary);
+}
+
+.neon-text-secondary {
+  text-shadow: 0 0 10px var(--accent-secondary);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-dark);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent-primary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-secondary);
+}
+
+/* React Quill Dark Theme Overrides */
+.ql-container.ql-snow {
+  border-color: var(--border-color) !important;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+}
+
+.ql-toolbar.ql-snow {
+  border-color: var(--border-color) !important;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ql-snow .ql-stroke {
+  stroke: var(--text-secondary) !important;
+}
+
+.ql-snow .ql-fill {
+  fill: var(--text-secondary) !important;
+}
+
+.ql-snow .ql-picker {
+  color: var(--text-secondary) !important;
+}
